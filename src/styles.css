@@ -256,13 +256,18 @@ button:not(:disabled), select, [role="switch"] { cursor: pointer; }
   .view-grid { height: clamp(390px, 65vh, 630px); }
   .inspector { border-inline-start: 0; border-top: 1px solid var(--border); }
 }
+@media (max-width: 640px) {
+  .app-context { display: none; }
+}
 @media (max-width: 520px) {
   .app-header { padding-inline: 9px; gap: 5px; }
   .brand { font-size: 16px; gap: 6px; }
   .brand-mark { width: 26px; height: 26px; border-radius: 7px; }
-  .app-context { display: none; }
   .header-actions { gap: 4px; }
-  .header-actions [data-slot=button], .header-actions [data-slot=button]:last-child { padding-inline: 7px; font-size: 12px; gap: 5px; }
+  .header-actions [data-slot=button] { width: 32px; padding-inline: 0; font-size: 12px; gap: 5px; }
+  .header-actions [data-slot=button] > span { display: none; }
+  .header-actions [data-slot=button]:last-child { width: auto; padding-inline: 7px; }
+  .header-actions [data-slot=button]:last-child > span { display: inline; }
   .view-grid { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(320px, 48vh)); }
   .view-pane + .view-pane { border-inline-start: 0; border-top: 1px solid var(--border); }
   .workspace-footer {

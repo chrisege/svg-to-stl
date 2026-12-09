@@ -3,6 +3,7 @@ import sample from './sample.svg?raw'
 
 export interface Artwork {
   name: string
+  source: string
   url: string
   aspect: number
   image: HTMLImageElement
@@ -35,7 +36,7 @@ export async function loadArtwork(source: string, name: string): Promise<Artwork
     if (!image.naturalWidth || !image.naturalHeight) throw new Error()
     const aspect = image.naturalWidth / image.naturalHeight
     if (aspect < 0.002 || aspect > 500) throw new Error()
-    return { name, url, image, aspect }
+    return { name, source, url, image, aspect }
   } catch {
     URL.revokeObjectURL(url)
     throw new Error('This SVG could not be rendered. Check its dimensions and try again.')

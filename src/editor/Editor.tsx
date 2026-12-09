@@ -1,14 +1,17 @@
 /** @file Composes the editor workspace, file actions, and right-hand plate inspector. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Box, Download, FileUp, Layers3, ScanLine } from 'lucide-react'
+import { Box, Layers3, ScanLine } from 'lucide-react'
 import PlateLayout from '@/canvas/PlateLayout'
 import PlatePreview from '@/canvas/PlatePreview'
-import { Button } from '@/components/ui/button'
 import { loadArtwork, loadSample, type Artwork } from '@/document/artwork'
+import { labelForArtwork } from '@/document/back-label'
+import { parseProject, serializeProject } from '@/document/project'
 import { defaultBackLabel, defaultPlacement, defaultPlate, fitArtwork } from '@/document/plate'
 import { displayLength, type Unit } from '@/document/units'
+import { downloadFile } from './downloadFile'
 import { downloadStl } from './downloadStl'
 import PlateInspector from './PlateInspector'
+import ProjectActions from './ProjectActions'
 import { usePlateMesh } from './usePlateMesh'
 import githubMark from './github-mark.svg'
 
@@ -29,7 +32,8 @@ export default function Editor() {
   const [label, setLabel] = useState(defaultBackLabel)
   const [unit, setUnit] = useState(initialUnit)
   const [fileError, setFileError] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState<'SVG' | 'project' | null>(null)
+  const [projectName, setProjectName] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const importSequence = useRef(0)
   const livePlate = useRef(plate)
@@ -39,8 +43,12 @@ export default function Editor() {
   useEffect(() => {
     const id = ++importSequence.current
     loadSample().then(sample => {
-      if (id === importSequence.current) setArtwork(sample)
-      else URL.revokeObjectURL(sample.url)
+      if (id === importSequence.current) {
+        setArtwork(sample)
+        setLabel(labelForArtwork(sample.name))
+      } else {
+        URL.revokeObjectURL(sample.url)
+      }
     }).catch(() => {})
     return () => { importSequence.current++ }
   }, [])
@@ -53,23 +61,43 @@ export default function Editor() {
     try { localStorage.setItem('relief-studio:unit', unit) } catch { /* Storage is optional. */ }
   }, [unit])
 
-  async function importFile(file: File) {
+  async function openFile(file: File, kind: 'SVG' | 'project') {
     const id = ++importSequence.current
-    setLoading(true)
+    setLoading(kind)
     setFileError('')
     try {
-      const next = await loadArtwork(await file.text(), file.name)
+      const source = await file.text()
+      const project = kind === 'project' ? parseProject(source) : null
+      const next = await loadArtwork(project?.artwork.source ?? source, project?.artwork.name ?? file.name)
       if (id !== importSequence.current) {
         URL.revokeObjectURL(next.url)
         return
       }
       setArtwork(next)
-      setPlacement(previous => fitArtwork(livePlate.current, next.aspect, previous.mirror))
+      if (project) {
+        setPlate(project.plate)
+        setPlacement(project.placement)
+        setLabel(project.label)
+        setUnit(project.unit)
+        setProjectName(file.name.replace(/(?:\.relief)?\.json$/i, ''))
+      } else {
+        setPlacement(previous => fitArtwork(livePlate.current, next.aspect, previous.mirror))
+        setLabel(labelForArtwork(next.name))
+        setProjectName('')
+      }
     } catch (error) {
-      if (id === importSequence.current) setFileError(error instanceof Error ? error.message : 'The SVG could not be opened.')
+      if (id === importSequence.current) setFileError(error instanceof Error ? error.message : `The ${kind} could not be opened.`)
     } finally {
-      if (id === importSequence.current) setLoading(false)
+      if (id === importSequence.current) setLoading(null)
     }
+  }
+
+  function saveProject() {
+    if (!artwork) return
+    const { name, source } = artwork
+    const filename = (projectName || name.replace(/\.svg$/i, '') || 'plate') + '.relief.json'
+    const contents = serializeProject({ artwork: { name, source }, plate, placement, label, unit })
+    downloadFile(new Blob([contents], { type: 'application/json' }), filename)
   }
 
   const moveArtwork = useCallback((x: number, y: number) => {
@@ -78,7 +106,7 @@ export default function Editor() {
   }, [])
 
   let status = 'Open an SVG to get started'
-  if (loading) status = 'Opening SVG…'
+  if (loading) status = `Opening ${loading}…`
   else if (pending) status = 'Updating plate…'
   else if (currentMesh) {
     status = currentMesh.hasRelief || plate.relief === 0 ? 'Ready for export' : 'No raised artwork on the plate'
@@ -91,17 +119,10 @@ export default function Editor() {
       <header className="app-header">
         <div className="brand"><span className="brand-mark"><Layers3 size={17} /></span>Relief Studio</div>
         <div className="app-context"><span className="title-divider" />SVG to STL</div>
-        <div className="header-actions">
-          <input hidden ref={input} type="file" accept=".svg,image/svg+xml" onChange={event => {
-            const file = event.currentTarget.files?.[0]
-            if (file) void importFile(file)
-            event.currentTarget.value = ''
-          }} />
-          <Button variant="outline" size="sm" onClick={() => input.current?.click()}><FileUp /><span>Open SVG</span></Button>
-          <Button size="sm" disabled={!artwork || !currentMesh || loading} onClick={() => {
-            if (artwork && currentMesh) downloadStl(currentMesh, artwork.name)
-          }}><Download /><span>Export STL</span></Button>
-        </div>
+        <ProjectActions artworkInput={input} openArtwork={file => openFile(file, 'SVG')}
+          openProject={file => openFile(file, 'project')} saveProject={saveProject}
+          canSave={!!artwork && !loading} canExport={!!artwork && !!currentMesh && !loading}
+          exportPlate={() => { if (artwork && currentMesh) downloadStl(currentMesh, artwork.name) }} />
       </header>
       <main className="editor">
         <section className="workspace" aria-label="Plate workspace">
@@ -109,7 +130,7 @@ export default function Editor() {
             <section className="view-pane" aria-labelledby="layout-heading">
               <header className="view-header"><ScanLine size={16} /><h2 id="layout-heading">2D layout</h2><span>Top view</span></header>
               <PlateLayout artwork={artwork} plate={plate} placement={placement} unit={unit} moveArtwork={moveArtwork}
-                importArtwork={importFile} chooseFile={() => input.current?.click()} />
+                importArtwork={file => openFile(file, 'SVG')} chooseFile={() => input.current?.click()} />
             </section>
             <section className="view-pane" aria-labelledby="preview-heading">
               <header className="view-header"><Box size={16} /><h2 id="preview-heading">3D preview</h2><span>Actual depth</span></header>

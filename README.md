@@ -20,10 +20,14 @@ Open the local URL printed by Vite.
 1. Choose **Open SVG** or drop an SVG onto the 2D layout. The editor starts with a botanical sample.
 2. In **Plate dimensions**, set width, height, base depth, and relief depth. Inches are the default. Switching to millimeters or centimeters preserves the plate size.
 3. Drag the artwork, enter offsets, or choose **Fit to plate**. **Mirror for printing** flips the artwork horizontally. **Invert plate** raises the surrounding plate face and leaves the dark artwork recessed.
-4. Enable **Raised border** to set its width and inset. Add a **Back label** if needed, then choose its depth and whether it is recessed or raised.
+4. Enable **Raised border** to set its width and inset. The **Back label** starts with the SVG filename and local date. Edit or clear the text, or change its depth and style.
 5. Drag the 3D model to orbit, including underneath to check the label. Choose **Export STL** to download the current plate in millimeter coordinates.
 
 Dark SVG marks become raised in the default mode. White and transparent areas stay at base level. Very fine SVG details can be lost during contour sampling.
+
+## Save and reopen a project
+
+Choose **Save project** to download a `.relief.json` file with the original SVG, layout, plate settings, display units, and back label. Choose **Open project** to restore it without needing the original SVG file. Saved labels retain their text and date when reopened.
 
 ## Develop
 
