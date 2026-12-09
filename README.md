@@ -1,16 +1,43 @@
 # Relief Studio
 
-Convert SVG artwork into an STL relief printing plate. Set the plate dimensions and relief depth, position the art, and check both faces in the 3D preview before exporting.
+Relief Studio turns SVG artwork into STL relief printing plates. Arrange the artwork in 2D, inspect both faces in 3D, and export a solid plate for your slicer. Processing runs in the browser.
 
-[Open Relief Studio](https://chrisege.github.io/svg-to-stl/)
+**[Open Relief Studio](https://chrisege.github.io/svg-to-stl/)**
 
-## Development
+## Run locally
+
+Install [Bun](https://bun.sh/), then run these commands from the checkout.
 
 ```sh
 bun install --frozen-lockfile
 bun run dev
 ```
 
-The app runs locally in the browser. GitHub Actions runs the geometry tests and builds the app before publishing it to GitHub Pages on pushes to `main`. The workflow also supports manual runs.
+Open the local URL printed by Vite.
+
+## Make a plate
+
+1. Choose **Open SVG** or drop an SVG onto the 2D layout. The editor starts with a botanical sample.
+2. In **Plate dimensions**, set width, height, base depth, and relief depth. Inches are the default. Switching to millimeters or centimeters preserves the plate size.
+3. Drag the artwork, enter offsets, or choose **Fit to plate**. **Mirror for printing** flips the artwork horizontally. **Invert plate** raises the surrounding plate face and leaves the dark artwork recessed.
+4. Enable **Raised border** to set its width and inset. Add a **Back label** if needed, then choose its depth and whether it is recessed or raised.
+5. Drag the 3D model to orbit, including underneath to check the label. Choose **Export STL** to download the current plate in millimeter coordinates.
+
+Dark SVG marks become raised in the default mode. White and transparent areas stay at base level. Very fine SVG details can be lost during contour sampling.
+
+## Develop
+
+| Command | Purpose |
+| --- | --- |
+| `bun test` | Run the regression tests |
+| `bun run test:coverage` | Enforce coverage thresholds and write `coverage/lcov.info` |
+| `bun run build` | Type-check the app and tests, then build the static site into `dist/` |
+| `bun run preview` | Serve the production build locally |
+
+See [AGENTS.md](AGENTS.md) for source layout and testing guidance and [CHANGELOG.md](CHANGELOG.md) for changes.
+
+## Publish to GitHub Pages
+
+Set **Settings → Pages → Source** to **GitHub Actions**. Every push to `main` runs the tests, builds the app for the configured Pages path, and deploys it. To deploy manually, open **Actions → Publish to GitHub Pages** and choose **Run workflow** on `main`.
 
 © 2026 Chris Ege
