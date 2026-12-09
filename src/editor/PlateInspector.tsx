@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 interface InspectorProps {
+  children?: React.ReactNode
+  inkName?: string
   artwork: Artwork | null
   plate: Plate
   placement: Placement
@@ -24,7 +26,7 @@ interface InspectorProps {
 }
 
 export default function PlateInspector({
-  artwork, plate, placement, label, unit, setUnit, setPlate, setPlacement, setLabel, fit,
+  artwork, plate, placement, label, unit, children, inkName, setUnit, setPlate, setPlacement, setLabel, fit,
 }: InspectorProps) {
   const frame = borderDimensions(plate)
   const updateBorder = (patch: Partial<Plate['border']>) => setPlate({ border: { ...plate.border, ...patch } })
@@ -45,6 +47,7 @@ export default function PlateInspector({
         </label>
       </div>
 
+      {children}
       <Panel title="Plate dimensions" icon={ScanLine}>
         <div className="field-pair">
           <LengthField label="Width" unit={unit} value={plate.width} min={5} onChange={width => setPlate({ width })} />
@@ -85,12 +88,12 @@ export default function PlateInspector({
             <Switch id="mirror-artwork" checked={placement.mirror} onCheckedChange={mirror => setPlacement({ mirror })} />
           </div>
         </fieldset>
-        <p className="section-note">{plate.invert
+        <p className="section-note">{inkName ? "Placement applies to every printing pass." : plate.invert
           ? 'The plate face prints around the dark artwork.'
           : 'Dark areas print. White and transparent areas stay flat.'}</p>
       </Panel>
 
-      <Panel title="Border" icon={RectangleHorizontal}>
+      <Panel title={inkName ? `Border · ${inkName}` : "Border"} icon={RectangleHorizontal}>
         <div className="mirror-row option-row">
           <label htmlFor="plate-border">Raised border</label>
           <Switch id="plate-border" checked={plate.border.enabled} onCheckedChange={enabled => updateBorder({ enabled })} />
@@ -103,7 +106,7 @@ export default function PlateInspector({
         </>}
       </Panel>
 
-      <Panel title="Back label" icon={Type}>
+      <Panel title={inkName ? `Back label · ${inkName}` : "Back label"} icon={Type}>
         <label className="text-field">
           <span>Label text</span>
           <Input value={label.text} maxLength={64} placeholder="Add text to the underside" onChange={event => setLabel({ text: event.target.value })} />

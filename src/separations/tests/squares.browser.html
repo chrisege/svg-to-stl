@@ -1,0 +1,43 @@
+<!-- Browser regression fixture for SVG paints, independent borders and actual STL meshes. -->
+<!doctype html>
+<title>Squares separation regression</title>
+<output>Running</output>
+<script type="module">
+import source from '../../document/tests/fixtures/squares.svg?raw'
+import Module from 'manifold-3d'
+import wasm from 'manifold-3d/manifold.wasm?url'
+import {loadArtwork} from '../../document/artwork'
+import {defaultPlate,fitArtwork} from '../../document/plate'
+import {buildPlateMesh} from '../../geometry/plate-mesh'
+import {encodeStl} from '../../geometry/stl'
+import {inspectPaints} from '../paints'
+import {initialSeparations,activeInks} from '../settings'
+import {makeMasks} from '../masks'
+
+const output=document.querySelector('output')
+try {
+  const {colors,background}=inspectPaints(source)
+  const settings=initialSeparations(colors,background)
+  const inks=activeInks(settings)
+  if(background!=='#ffffff' || inks.map(i=>i.id).sort().join()!=='#13443e,#441319,#62111c,#b21f33') throw Error('Unexpected palette')
+  const artwork=await loadArtwork(source,'squares.svg')
+  const plate=defaultPlate
+  const placement=fitArtwork(plate,artwork.aspect,true)
+  inks[0].border={enabled:true,width:2,inset:1}
+  const masks=await makeMasks(artwork,plate,placement,settings,new AbortController().signal)
+  const api=await Module({locateFile:()=>wasm})
+  api.setup()
+  const counts=[]
+  for(const [id,mask] of masks) {
+    const x=Math.round(2*(mask.width-2)/plate.width)+1
+    const edge=(Math.floor(mask.height/2)*mask.width+x)*4
+    if((mask.rgba[edge]<128)!==(id===inks[0].id)) throw Error('Border assignment mismatch')
+    const mesh=buildPlateMesh(api,plate,mask)
+    const stl=new DataView(encodeStl(mesh))
+    if(!mesh.hasRelief || stl.getUint32(80,true)<16) throw Error('Missing relief for '+id)
+    counts.push(stl.getUint32(80,true))
+  }
+  URL.revokeObjectURL(artwork.url)
+  output.textContent='PASS four plates: '+counts.join(', ')+' triangles'
+} catch(e) { output.textContent='FAIL '+e.message }
+</script>

@@ -25,6 +25,12 @@ Open the local URL printed by Vite.
 
 Dark SVG marks become raised in the default mode. White and transparent areas stay at base level. Very fine SVG details can be lost during contour sampling.
 
+## Make spot-color separations
+
+Open a flat-color SVG to detect its paints. Multicolor artwork opens in **Spot separations**. Assign each source swatch to an ink or Paper, then select a printing pass to name the ink, reorder it, adjust proof opacity, or switch from knockout to overprint. Spread into a neighboring ink to trap their shared edge. Each pass has independent border width, inset, and editable back text. **Mirror for printing** defaults to on.
+
+The **Print proof** shows the paper side. Hide or solo inks and use the horizontal registration offset to inspect seams. **View 3D plate** shows the selected physical plate. **Export plates (.zip)** downloads one numbered STL per assigned ink with a common plate origin. Gradients, raster images and stylesheet-driven artwork require conversion to flat SVG paints. The proof approximates the appearance of real inks.
+
 ## Save and reopen a project
 
 Choose **Save project** to download a `.relief.json` file with the original SVG, layout, plate settings, display units, and back label. Choose **Open project** to restore it without needing the original SVG file. Saved labels retain their text and date when reopened.

@@ -2,7 +2,11 @@
 import type { BackLabel, Placement, Plate } from './plate'
 import type { Unit } from './units'
 
+import { validSeparations, type Separations } from '@/separations/settings'
+
 export interface Project {
+  spots?: Separations
+  spotMode?: boolean
   artwork: { name: string; source: string }
   plate: Plate
   placement: Placement
@@ -60,5 +64,7 @@ export function parseProject(source: string): Project {
       (unit !== 'in' && unit !== 'mm' && unit !== 'cm')) {
     throw new Error('This project has missing or invalid settings.')
   }
-  return { artwork: { name: artwork.name, source: artwork.source }, plate, placement, label, unit }
+  if (value.spots !== undefined && !validSeparations(value.spots)) throw new Error('Invalid spot separation settings.')
+  if (value.spotMode !== undefined && typeof value.spotMode !== 'boolean') throw new Error('Invalid separation mode.')
+  return { ...(value.spots ? {spots:value.spots,spotMode:value.spotMode !== false}:{}), artwork: { name: artwork.name, source: artwork.source }, plate, placement, label, unit }
 }

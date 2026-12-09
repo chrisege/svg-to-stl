@@ -5,7 +5,13 @@ import type { Artwork } from '@/document/artwork'
 import { artworkBounds, borderDimensions, type Placement, type Plate } from '@/document/plate'
 import { displayLength, toMillimeters, type Unit, units } from '@/document/units'
 
+import PlateMask from '@/separations/PlateMask'
+import type { ArtworkRaster } from '@/geometry/raster'
+
 interface LayoutProps {
+  raster?: ArtworkRaster
+  inkColor?: string
+  spot?: boolean
   artwork: Artwork | null
   plate: Plate
   placement: Placement
@@ -15,7 +21,7 @@ interface LayoutProps {
   chooseFile: () => void
 }
 
-export default function PlateLayout({ artwork, plate, placement, unit, moveArtwork, importArtwork, chooseFile }: LayoutProps) {
+export default function PlateLayout({ artwork, plate, placement, unit, moveArtwork, importArtwork, chooseFile, spot, raster, inkColor }: LayoutProps) {
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: number; x: number; y: number; startX: number; startY: number } | null>(null)
   const clipId = useId()
@@ -82,7 +88,7 @@ export default function PlateLayout({ artwork, plate, placement, unit, moveArtwo
               </filter>
             </defs>
             {artwork && bounds && <g clipPath={`url(#${clipId})`}>
-              <g filter={`url(#${filterId})`}>
+              <g filter={spot ? undefined : `url(#${filterId})`}>
                 <rect width={plate.width} height={plate.height} fill="white" />
                 <image
                   href={artwork.url}
@@ -99,6 +105,7 @@ export default function PlateLayout({ artwork, plate, placement, unit, moveArtwo
                   width={plate.width - borderCenter * 2} height={plate.height - borderCenter * 2}
                   fill="none" stroke="#193d2b" strokeWidth={frame.width} pointerEvents="none" />
               )}
+              {raster && inkColor && <PlateMask raster={raster} color={inkColor} plate={plate} />}
               <g className="center-guides" data-invert={plate.invert} aria-hidden="true">
                 <path d={`M0 ${plate.height / 2}H${plate.width}M${plate.width / 2} 0V${plate.height}`} vectorEffect="non-scaling-stroke" />
               </g>

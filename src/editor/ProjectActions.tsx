@@ -4,6 +4,7 @@ import { Download, FileUp, FolderOpen, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 interface ProjectActionsProps {
+  exportTitle?: string
   artworkInput: React.RefObject<HTMLInputElement | null>
   openArtwork: (file: File) => void
   openProject: (file: File) => void
@@ -19,7 +20,7 @@ function takeFile(event: ChangeEvent<HTMLInputElement>, open: (file: File) => vo
   if (file) open(file)
 }
 
-export default function ProjectActions({ artworkInput, openArtwork, openProject, saveProject, exportPlate, canSave, canExport }: ProjectActionsProps) {
+export default function ProjectActions({ artworkInput, openArtwork, openProject, saveProject, exportPlate, canSave, canExport, exportTitle = "Export STL" }: ProjectActionsProps) {
   const projectInput = useRef<HTMLInputElement>(null)
 
   return (
@@ -35,8 +36,8 @@ export default function ProjectActions({ artworkInput, openArtwork, openProject,
       <Button variant="outline" size="sm" aria-label="Save project" title="Save project" disabled={!canSave} onClick={saveProject}>
         <Save /><span>Save project</span>
       </Button>
-      <Button size="sm" aria-label="Export STL" title="Export STL" disabled={!canExport} onClick={exportPlate}>
-        <Download /><span>Export STL</span>
+      <Button size="sm" aria-label={exportTitle} title={exportTitle} disabled={!canExport} onClick={exportPlate}>
+        <Download /><span>{exportTitle}</span>
       </Button>
     </div>
   )

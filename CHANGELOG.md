@@ -2,6 +2,10 @@
 
 One brief entry per commit, newest first.
 
+## Separate flat-color artwork into registered printing plates
+
+Detect and map SVG inks, preview the impressions, and export a numbered STL set. Each ink supports overprinting, pairwise trapping, a separate border, and a pass-specific back label.
+
 ## Save and reopen editable plates
 
 Embed the SVG and plate settings in a portable project file. New artwork starts with a back label showing its filename and the local date.

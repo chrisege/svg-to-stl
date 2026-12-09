@@ -13,6 +13,12 @@ import { downloadStl } from './downloadStl'
 import PlateInspector from './PlateInspector'
 import ProjectActions from './ProjectActions'
 import { usePlateMesh } from './usePlateMesh'
+import { inspectPaints } from '@/separations/paints'
+import { activeInks, initialSeparations, passLabel, type Separations } from '@/separations/settings'
+import { useSpotPlates } from '@/separations/useSpotPlates'
+import PrintProof from '@/separations/PrintProof'
+import SpotControls from '@/separations/SpotControls'
+import { encodeStl } from '@/geometry/stl'
 import githubMark from './github-mark.svg'
 
 function initialUnit(): Unit {
@@ -38,12 +44,57 @@ export default function Editor() {
   const importSequence = useRef(0)
   const livePlate = useRef(plate)
   livePlate.current = plate
-  const { mesh, currentMesh, error, pending } = usePlateMesh(artwork, plate, placement, label)
+  const [spots,setSpots] = useState<Separations|null>(null)
+  const [spotMode,setSpotMode] = useState(false)
+  const [spotIssue,setSpotIssue] = useState('')
+  const [selection,select] = useState('')
+  const [proof,setProof] = useState(true)
+  const separated = spotMode && spots !== null
+  const single = usePlateMesh(separated ? null : artwork, plate, placement, label)
+  const result = useSpotPlates(artwork,plate,placement,label,separated ? spots : null)
+  const inks = spots ? activeInks(spots) : []
+  const ink = inks.find(i=>i.id===selection) ?? inks[0]
+  const selectedMesh = ink && result?.batch?.meshes.get(ink.id)
+  const mesh = separated ? selectedMesh : single.mesh
+  const currentMesh = separated ? selectedMesh : single.currentMesh
+  const pending = separated ? !result : single.pending
+  const error = separated ? result?.error : single.error
+
+  function detect(art: Artwork, auto: boolean) {
+    try {
+      const {colors,background}=inspectPaints(art.source)
+      const settings=initialSeparations(colors,background)
+      setSpots(settings)
+      setSpotMode(auto && activeInks(settings).length>1)
+      setSpotIssue('')
+    } catch(e) {
+      setSpots(null)
+      setSpotMode(false)
+      setSpotIssue(e instanceof Error?e.message:String(e))
+    }
+    select('')
+    setProof(true)
+  }
+
+  async function exportPlates() {
+    if (!artwork || !result?.batch) return
+    try {
+      const {zipSync}=await import('three/addons/libs/fflate.module.js')
+      const files: Record<string,Uint8Array>={}
+      for(const [index,pass] of inks.entries()) {
+        const name=(pass.name || pass.id).replace(/[^a-z0-9_-]+/gi,'-')
+        files[`${String(index+1).padStart(2,'0')}-${name}.stl`]=new Uint8Array(encodeStl(result.batch.meshes.get(pass.id)!))
+      }
+      const zip=new Uint8Array(zipSync(files,{level:0}))
+      downloadFile(new Blob([zip],{type:'application/zip'}),artwork.name.replace(/\.svg$/i,'')+'-plates.zip')
+    } catch(e) { setFileError(e instanceof Error?e.message:'Could not export plates.') }
+  }
 
   useEffect(() => {
     const id = ++importSequence.current
     loadSample().then(sample => {
       if (id === importSequence.current) {
+        detect(sample,false)
         setArtwork(sample)
         setLabel(labelForArtwork(sample.name))
       } else {
@@ -73,8 +124,10 @@ export default function Editor() {
         URL.revokeObjectURL(next.url)
         return
       }
+      detect(next,!project)
       setArtwork(next)
       if (project) {
+        if (project.spots) { setSpots(project.spots); setSpotMode(project.spotMode !== false) }
         setPlate(project.plate)
         setPlacement(project.placement)
         setLabel(project.label)
@@ -96,7 +149,7 @@ export default function Editor() {
     if (!artwork) return
     const { name, source } = artwork
     const filename = (projectName || name.replace(/\.svg$/i, '') || 'plate') + '.relief.json'
-    const contents = serializeProject({ artwork: { name, source }, plate, placement, label, unit })
+    const contents = serializeProject({ artwork: { name, source }, plate, placement, label, unit, ...(spots ? {spots,spotMode} : {}) })
     downloadFile(new Blob([contents], { type: 'application/json' }), filename)
   }
 
@@ -112,7 +165,8 @@ export default function Editor() {
     status = currentMesh.hasRelief || plate.relief === 0 ? 'Ready for export' : 'No raised artwork on the plate'
     if (label.text.trim() && !currentMesh.hasLabel) status = 'Back label is too fine to render'
   }
-  if (error || fileError) status = fileError || error
+  if (separated && inks.length===0) status = 'Assign a source color to an ink to create a plate'
+  if (error || fileError) status = fileError || error || ''
 
   return (
     <div className="studio">
@@ -122,19 +176,20 @@ export default function Editor() {
         <ProjectActions artworkInput={input} openArtwork={file => openFile(file, 'SVG')}
           openProject={file => openFile(file, 'project')} saveProject={saveProject}
           canSave={!!artwork && !loading} canExport={!!artwork && !!currentMesh && !loading}
-          exportPlate={() => { if (artwork && currentMesh) downloadStl(currentMesh, artwork.name) }} />
+          exportTitle={separated ? 'Export plates (.zip)' : 'Export STL'}
+          exportPlate={() => { if (separated) { void exportPlates(); return } if (artwork && currentMesh) downloadStl(currentMesh, artwork.name) }} />
       </header>
       <main className="editor">
         <section className="workspace" aria-label="Plate workspace">
           <div className="view-grid">
             <section className="view-pane" aria-labelledby="layout-heading">
               <header className="view-header"><ScanLine size={16} /><h2 id="layout-heading">2D layout</h2><span>Top view</span></header>
-              <PlateLayout artwork={artwork} plate={plate} placement={placement} unit={unit} moveArtwork={moveArtwork}
+              <PlateLayout raster={ink && result?.batch?.masks.get(ink.id)} inkColor={ink?.color} spot={separated} artwork={artwork} plate={separated && ink ? {...plate,border:ink.border} : plate} placement={placement} unit={unit} moveArtwork={moveArtwork}
                 importArtwork={file => openFile(file, 'SVG')} chooseFile={() => input.current?.click()} />
             </section>
             <section className="view-pane" aria-labelledby="preview-heading">
-              <header className="view-header"><Box size={16} /><h2 id="preview-heading">3D preview</h2><span>Actual depth</span></header>
-              <PlatePreview mesh={mesh ?? null} pending={pending} />
+              <header className="view-header"><Box size={16} /><h2 id="preview-heading">{separated && proof ? 'Print proof' : '3D preview'}</h2>{separated ? <button className="proof-toggle" onClick={()=>setProof(!proof)}>{proof?'View 3D plate':'View print proof'}</button> : <span>Actual depth</span>}</header>
+              {separated && proof ? <PrintProof settings={spots} selected={ink?.id ?? ''} masks={result?.batch?.masks} plate={plate}/> : <PlatePreview mesh={mesh ?? null} pending={pending} />}
             </section>
           </div>
           <footer className="workspace-footer">
@@ -149,12 +204,26 @@ export default function Editor() {
             <span className="workspace-measure">{displayLength(plate.width, unit)} × {displayLength(plate.height, unit)} {unit} plate</span>
           </footer>
         </section>
-        <PlateInspector artwork={artwork} plate={plate} placement={placement} label={label} unit={unit} setUnit={setUnit}
-          setPlate={patch => setPlate(current => ({ ...current, ...patch }))}
+        <PlateInspector artwork={artwork} inkName={separated && ink ? ink.name : undefined} plate={separated && ink ? {...plate,border:ink.border} : plate} placement={placement}
+          label={separated && ink ? {...label,text:passLabel(label.text,ink,inks.indexOf(ink)+1,inks.length)} : label} unit={unit} setUnit={setUnit}
+          setPlate={patch => {
+            if (separated && ink && patch.border) {
+              const border=patch.border
+              setSpots({...spots,inks:spots.inks.map(i=>i===ink?{...i,border}:i)})
+            } else setPlate(current => ({ ...current, ...patch }))
+          }}
           setPlacement={patch => setPlacement(current => ({ ...current, ...patch }))}
-          setLabel={patch => setLabel(current => ({ ...current, ...patch }))}
+          setLabel={patch => {
+            if (separated && ink && patch.text!==undefined) setSpots({...spots,inks:spots.inks.map(i=>i===ink?{...i,label:patch.text}:i)})
+            else setLabel(current => ({ ...current, ...patch }))
+          }}
           fit={() => { if (artwork) setPlacement(fitArtwork(plate, artwork.aspect, placement.mirror)) }}
-        />
+        >
+          <div className="spot-mode"><label><input type="checkbox" disabled={!spots} checked={separated} onChange={e=>setSpotMode(e.target.checked)}/> Spot separations</label>
+            {spotIssue && <p>{spotIssue}</p>}
+          </div>
+          {separated && <SpotControls s={spots} change={setSpots} selected={ink?.id ?? ''} select={select} unit={unit}/>}
+        </PlateInspector>
       </main>
     </div>
   )
