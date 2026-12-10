@@ -7,7 +7,6 @@ import Panel from '@/components/Panel'
 import LengthField from '@/components/LengthField'
 import LengthSlider from '@/components/LengthSlider'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
 interface InspectorProps {
@@ -70,7 +69,6 @@ export default function PlateInspector({
           <div className="source-file" title={artwork.name}>
             <Image size={15} />
             <span>{artwork.name}</span>
-            {artwork.name === 'Botanical sample.svg' && <small>Sample</small>}
           </div>
         )}
         <fieldset className="placement-fields" disabled={!artwork}>
@@ -109,7 +107,7 @@ export default function PlateInspector({
       <Panel title={inkName ? `Back label · ${inkName}` : "Back label"} icon={Type}>
         <label className="text-field">
           <span>Label text</span>
-          <Input value={label.text} maxLength={64} placeholder="Add text to the underside" onChange={event => setLabel({ text: event.target.value })} />
+          <textarea rows={3} value={label.text} maxLength={64} placeholder="Add text to the underside" onChange={event => setLabel({ text: event.target.value })} />
         </label>
         {label.text.trim() && <>
           <div className="field-pair">

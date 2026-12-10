@@ -44,8 +44,8 @@ export function usePlateMesh(artwork: Artwork | null, plate: Plate, placement: P
     const timer = window.setTimeout(() => {
       try {
         const raster = rasterizeArtwork(artwork, plate, placement)
-        const text = label.text.trim()
-        const back = text ? { label, raster: rasterizeLabel(plate, text, raster.width, raster.height) } : undefined
+        const text = label.text
+        const back = text.trim() ? { label, raster: rasterizeLabel(plate, text, raster.width, raster.height) } : undefined
         const buffers = [raster.rgba.buffer]
         if (back) buffers.push(back.raster.rgba.buffer)
         instance.postMessage({ id, plate, raster, back } satisfies MeshRequest, buffers)

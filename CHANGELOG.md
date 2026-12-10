@@ -2,6 +2,10 @@
 
 One brief entry per commit, newest first.
 
+## Edit and compare printing plates
+
+Start with squares.svg, snap artwork to centerlines, combine inks, compare all plates in 3D, and undo or redo edits. Inch fields step by tenths and back labels support bold, lower-left multiline text.
+
 ## Separate flat-color artwork into registered printing plates
 
 Detect and map SVG inks, preview the impressions, and export a numbered STL set. Each ink supports overprinting, pairwise trapping, a separate border, and a pass-specific back label.

@@ -9,7 +9,7 @@ const sideColor = new THREE.Color('#527960')
 const labelColor = new THREE.Color('#41684e')
 
 /** Colors vertical and raised faces so shallow features stay legible without exaggerating their height. */
-function geometryFor(mesh: PlateMesh) {
+function geometryFor(mesh: PlateMesh, inkColor?: string) {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(mesh.vertices, 3))
   geometry.setIndex(new THREE.BufferAttribute(mesh.triangles, 1))
@@ -23,6 +23,7 @@ function geometryFor(mesh: PlateMesh) {
   const positions = flat.getAttribute('position')
   const normals = flat.getAttribute('normal')
   const colors = new Float32Array(positions.count * 3)
+  const raisedColor = inkColor ? new THREE.Color(inkColor) : reliefColor
   for (let i = 0; i < positions.count; i += 3) {
     const a = positions.getZ(i)
     const b = positions.getZ(i + 1)
@@ -31,7 +32,7 @@ function geometryFor(mesh: PlateMesh) {
     const highest = mesh.hasRelief && a > box.max.z - 0.00001
     const label = mesh.hasLabel && normals.getZ(i) < -0.9 && Math.abs(a - mesh.backFaceZ) > 0.00001
     let color = sideColor
-    if (level) color = label ? labelColor : highest ? reliefColor : baseColor
+    if (level) color = label ? labelColor : highest ? raisedColor : baseColor
     for (let j = 0; j < 3; j++) color.toArray(colors, (i + j) * 3)
   }
   flat.setAttribute('color', new THREE.BufferAttribute(colors, 3))
@@ -68,8 +69,15 @@ export function createPlateScene(host: HTMLDivElement) {
   scene.add(fill)
 
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.83 })
-  const model = new THREE.Mesh(new THREE.BufferGeometry(), material)
+  const model = new THREE.Group()
   scene.add(model)
+
+  function clearPlates() {
+    for (const child of model.children) {
+      if (child instanceof THREE.Mesh) child.geometry.dispose()
+    }
+    model.clear()
+  }
 
   const grid = new THREE.GridHelper(2, 20, '#b2ad9d', '#c4bcad')
   grid.rotation.x = Math.PI / 2
@@ -79,7 +87,7 @@ export function createPlateScene(host: HTMLDivElement) {
   scene.add(grid)
 
   function render() {
-    grid.visible = camera.position.z > 0.08 && !!model.geometry.getAttribute('position')
+    grid.visible = camera.position.z > 0.08 && model.children.length > 0
     renderer.render(scene, camera)
   }
 
@@ -100,15 +108,23 @@ export function createPlateScene(host: HTMLDivElement) {
   controls.addEventListener('change', render)
 
   return {
-    setMesh(mesh: PlateMesh | null) {
-      model.geometry.dispose()
-      if (mesh) {
-        const next = geometryFor(mesh)
-        model.geometry = next.geometry
-        grid.position.z = next.floor - 0.035
-      } else {
-        model.geometry = new THREE.BufferGeometry()
-      }
+    setPlates(plates: readonly { mesh: PlateMesh; color?: string }[]) {
+      clearPlates()
+      const columns = Math.max(1, Math.ceil(Math.sqrt(plates.length)))
+      const rows = Math.ceil(plates.length / columns)
+      const spacing = 1.12
+      const scale = 1 / Math.max(1, columns * spacing - (spacing - 1))
+      let floor = 0
+      plates.forEach(({ mesh, color }, index) => {
+        const next = geometryFor(mesh, color)
+        const child = new THREE.Mesh(next.geometry, material)
+        child.position.set((index % columns - (columns - 1) / 2) * spacing,
+          ((rows - 1) / 2 - Math.floor(index / columns)) * spacing, 0)
+        model.add(child)
+        floor = Math.min(floor, next.floor)
+      })
+      model.scale.setScalar(scale)
+      grid.position.z = floor * scale - 0.035
       render()
     },
     reset: () => controls.reset(),
@@ -129,7 +145,7 @@ export function createPlateScene(host: HTMLDivElement) {
     dispose() {
       resize.disconnect()
       controls.dispose()
-      model.geometry.dispose()
+      clearPlates()
       material.dispose()
       grid.geometry.dispose()
       grid.material.dispose()

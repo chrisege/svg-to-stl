@@ -1,5 +1,5 @@
 /** @file Composes the editor workspace, file actions, and right-hand plate inspector. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Layers3, ScanLine } from 'lucide-react'
 import PlateLayout from '@/canvas/PlateLayout'
 import PlatePreview from '@/canvas/PlatePreview'
@@ -19,6 +19,7 @@ import { useSpotPlates } from '@/separations/useSpotPlates'
 import PrintProof from '@/separations/PrintProof'
 import SpotControls from '@/separations/SpotControls'
 import { encodeStl } from '@/geometry/stl'
+import { useEditHistory } from './useEditHistory'
 import githubMark from './github-mark.svg'
 
 function initialUnit(): Unit {
@@ -48,12 +49,28 @@ export default function Editor() {
   const [spotMode,setSpotMode] = useState(false)
   const [spotIssue,setSpotIssue] = useState('')
   const [selection,select] = useState('')
-  const [proof,setProof] = useState(true)
+  const [preview,setPreview] = useState('Print proof')
+  const history = useEditHistory(artwork, { plate, placement, label, spots, spotMode, unit }, state => {
+    setPlate(state.plate)
+    setPlacement(state.placement)
+    setLabel(state.label)
+    setSpots(state.spots)
+    setSpotMode(state.spotMode)
+    setUnit(state.unit)
+  })
   const separated = spotMode && spots !== null
   const single = usePlateMesh(separated ? null : artwork, plate, placement, label)
   const result = useSpotPlates(artwork,plate,placement,label,separated ? spots : null)
   const inks = spots ? activeInks(spots) : []
   const ink = inks.find(i=>i.id===selection) ?? inks[0]
+  const allPlates = useMemo(() => {
+    if (preview !== 'All plates' || !spots || !result?.batch) return undefined
+    const { meshes } = result.batch
+    return activeInks(spots).flatMap(pass => {
+      const mesh = meshes.get(pass.id)
+      return mesh ? [{mesh, color: pass.color}] : []
+    })
+  }, [preview, spots, result])
   const selectedMesh = ink && result?.batch?.meshes.get(ink.id)
   const mesh = separated ? selectedMesh : single.mesh
   const currentMesh = separated ? selectedMesh : single.currentMesh
@@ -73,7 +90,7 @@ export default function Editor() {
       setSpotIssue(e instanceof Error?e.message:String(e))
     }
     select('')
-    setProof(true)
+    setPreview('Print proof')
   }
 
   async function exportPlates() {
@@ -94,7 +111,8 @@ export default function Editor() {
     const id = ++importSequence.current
     loadSample().then(sample => {
       if (id === importSequence.current) {
-        detect(sample,false)
+        detect(sample,true)
+        setPlacement(fitArtwork(livePlate.current, sample.aspect, true))
         setArtwork(sample)
         setLabel(labelForArtwork(sample.name))
       } else {
@@ -169,11 +187,11 @@ export default function Editor() {
   if (error || fileError) status = fileError || error || ''
 
   return (
-    <div className="studio">
+    <div className="studio" onPointerDownCapture={history.boundary} onFocusCapture={history.boundary} onBlurCapture={history.boundary}>
       <header className="app-header">
         <div className="brand"><span className="brand-mark"><Layers3 size={17} /></span>Relief Studio</div>
         <div className="app-context"><span className="title-divider" />SVG to STL</div>
-        <ProjectActions artworkInput={input} openArtwork={file => openFile(file, 'SVG')}
+        <ProjectActions history={history} artworkInput={input} openArtwork={file => openFile(file, 'SVG')}
           openProject={file => openFile(file, 'project')} saveProject={saveProject}
           canSave={!!artwork && !loading} canExport={!!artwork && !!currentMesh && !loading}
           exportTitle={separated ? 'Export plates (.zip)' : 'Export STL'}
@@ -188,8 +206,10 @@ export default function Editor() {
                 importArtwork={file => openFile(file, 'SVG')} chooseFile={() => input.current?.click()} />
             </section>
             <section className="view-pane" aria-labelledby="preview-heading">
-              <header className="view-header"><Box size={16} /><h2 id="preview-heading">{separated && proof ? 'Print proof' : '3D preview'}</h2>{separated ? <button className="proof-toggle" onClick={()=>setProof(!proof)}>{proof?'View 3D plate':'View print proof'}</button> : <span>Actual depth</span>}</header>
-              {separated && proof ? <PrintProof settings={spots} selected={ink?.id ?? ''} masks={result?.batch?.masks} plate={plate}/> : <PlatePreview mesh={mesh ?? null} pending={pending} />}
+              <header className="view-header"><Box size={16} /><h2 id="preview-heading">Preview</h2>{separated ? <select className="proof-toggle" aria-label="Preview mode" value={preview} onChange={event => setPreview(event.target.value)}>
+                <option>Print proof</option><option>3D plate</option><option>All plates</option>
+              </select> : <span>Actual depth</span>}</header>
+              {separated && preview === 'Print proof' ? <PrintProof settings={spots} selected={ink?.id ?? ''} masks={result?.batch?.masks} plate={plate}/> : <PlatePreview plates={separated ? allPlates : undefined} mesh={mesh ?? null} pending={pending} />}
             </section>
           </div>
           <footer className="workspace-footer">

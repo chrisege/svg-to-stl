@@ -17,7 +17,7 @@ Open the local URL printed by Vite.
 
 ## Make a plate
 
-1. Choose **Open SVG** or drop an SVG onto the 2D layout. The editor starts with a botanical sample.
+1. Choose **Open SVG** or drop an SVG onto the 2D layout.
 2. In **Plate dimensions**, set width, height, base depth, and relief depth. Inches are the default. Switching to millimeters or centimeters preserves the plate size.
 3. Drag the artwork, enter offsets, or choose **Fit to plate**. **Mirror for printing** flips the artwork horizontally. **Invert plate** raises the surrounding plate face and leaves the dark artwork recessed.
 4. Enable **Raised border** to set its width and inset. The **Back label** starts with the SVG filename and local date. Edit or clear the text, or change its depth and style.
@@ -27,9 +27,13 @@ Dark SVG marks become raised in the default mode. White and transparent areas st
 
 ## Make spot-color separations
 
+The editor starts with the four-ink squares.svg example. Choose a **Printing pass**, select another ink under **Combine with**, then click **Combine into** to move all its artwork to the selected pass. The selected pass keeps its settings.
+
+Use Undo and Redo in the toolbar or Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z. Opening a file starts a fresh history. Dragging snaps to each centerline within six screen pixels. Hold Option/Alt to bypass snapping. Inch fields step by 0.1 with the arrow keys. Back labels accept multiple lines in bold Helvetica or Arial, aligned at the lower left when viewed from behind.
+
 Open a flat-color SVG to detect its paints. Multicolor artwork opens in **Spot separations**. Assign each source swatch to an ink or Paper, then select a printing pass to name the ink, reorder it, adjust proof opacity, or switch from knockout to overprint. Spread into a neighboring ink to trap their shared edge. Each pass has independent border width, inset, and editable back text. **Mirror for printing** defaults to on.
 
-The **Print proof** shows the paper side. Hide or solo inks and use the horizontal registration offset to inspect seams. **View 3D plate** shows the selected physical plate. **Export plates (.zip)** downloads one numbered STL per assigned ink with a common plate origin. Gradients, raster images and stylesheet-driven artwork require conversion to flat SVG paints. The proof approximates the appearance of real inks.
+The **Print proof** shows the paper side. Hide or solo inks and use the horizontal registration offset to inspect seams. In the preview menu, **3D plate** shows the selected physical plate and **All plates** arranges every pass in printing order in one orbitable grid, with relief faces colored by ink. **Export plates (.zip)** downloads one numbered STL per assigned ink with a common plate origin. Gradients, raster images and stylesheet-driven artwork require conversion to flat SVG paints. The proof approximates the appearance of real inks.
 
 ## Save and reopen a project
 

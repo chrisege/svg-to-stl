@@ -1,6 +1,6 @@
 /** @file Checks plate assignments, per-ink borders, editable labels and project round trips. */
 import {expect,test} from 'bun:test'
-import {activeInks,initialSeparations,passLabel,validSeparations} from '../settings'
+import {activeInks,combineInks,initialSeparations,passLabel,validSeparations} from '../settings'
 import {defaultPlate,defaultPlacement,defaultBackLabel} from '@/document/plate'
 import {parseProject,serializeProject} from '@/document/project'
 test('keeps four distinct squares inks, independent frame settings and persistent press order',()=>{
@@ -28,4 +28,16 @@ test('rejects damaged ink settings and invalid trap destinations',()=>{
   expect(validSeparations({})).toBe(false)
   expect(validSeparations({...s,inks:[{}]})).toBe(false)
   expect(validSeparations({...s,traps:[{from:'#111111',into:'missing',mm:1}]})).toBe(false)
+})
+
+test('combines all paints in a pass while preserving the destination and original snapshot', () => {
+  const colors = ['#111111', '#222222', '#333333', '#ffffff']
+  const original = initialSeparations(colors, '#ffffff')
+  original.inks[0].label = 'Edition 1\nBlue'
+  const pair = combineInks(original, colors[1], colors[2])
+  const result = combineInks(pair, colors[0], colors[1])
+  expect(activeInks(result)).toEqual([original.inks[0]])
+  expect(Object.values(result.assignments)).toEqual([colors[0], colors[0], colors[0], ''])
+  expect(activeInks(original)).toHaveLength(3)
+  expect(validSeparations(result)).toBe(true)
 })

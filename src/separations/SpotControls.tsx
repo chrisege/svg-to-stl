@@ -1,13 +1,17 @@
 /** @file Maps SVG paints to physical inks and edits the selected printing pass. */
+import { useState } from 'react'
 import { Palette } from 'lucide-react'
 import Panel from '@/components/Panel'
 import LengthField from '@/components/LengthField'
-import { activeInks,type Ink,type Separations } from './settings'
+import { activeInks,combineInks,type Ink,type Separations } from './settings'
 import type { Unit } from '@/document/units'
 
 interface Props { s:Separations; change:(s:Separations)=>void; selected:string; select:(id:string)=>void; unit:Unit }
 export default function SpotControls({s,change,selected,select,unit}:Props) {
   const inks=activeInks(s), ink=inks.find(i=>i.id===selected)
+  const [mergeId, setMergeId] = useState('')
+  const others = inks.filter(item => item !== ink)
+  const source = others.find(item => item.id === mergeId)
   function edit(patch:Partial<Ink>) { change({...s,inks:s.inks.map(i=>i===ink?{...i,...patch}:i)}) }
   function move(direction:number) {
     const list=[...s.inks], other=inks[inks.findIndex(i=>i===ink)+direction]
@@ -26,6 +30,19 @@ export default function SpotControls({s,change,selected,select,unit}:Props) {
       <label>Registration crosses<input type="checkbox" checked={s.marks} onChange={e=>change({...s,marks:e.target.checked})}/></label>
       {ink && <>
         <label>Printing pass<select value={ink.id} onChange={e=>select(e.target.value)}>{inks.map((i,n)=><option key={i.id} value={i.id}>{n+1}. {i.name}</option>)}</select></label>
+        {others.length > 0 && <>
+          <label>Combine with<select value={source?.id ?? ''} onChange={event => setMergeId(event.target.value)}>
+            <option value="">Choose ink</option>
+            {others.map(item => <option key={item.id} value={item.id}>{item.name || item.id}</option>)}
+          </select></label>
+          <div className="spot-order">
+            <button disabled={!source} onClick={() => {
+              if (!source) return
+              change(combineInks(s, ink.id, source.id))
+              setMergeId('')
+            }}>Combine into {ink.name || ink.id}</button>
+          </div>
+        </>}
         <div className="spot-order"><button disabled={ink===inks[0]} onClick={()=>move(-1)}>Print earlier</button><button disabled={ink===inks.at(-1)} onClick={()=>move(1)}>Print later</button></div>
         <label>Ink name<input maxLength={32} value={ink.name} onChange={e=>edit({name:e.target.value})}/></label>
         <label>Ink color<input type="color" value={ink.color} onChange={e=>edit({color:e.target.value})}/></label>

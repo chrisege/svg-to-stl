@@ -1,5 +1,5 @@
 /** @file Loads SVG files as browser images so the page never runs imported markup. */
-import sample from './sample.svg?raw'
+import sample from './squares.svg?raw'
 
 export interface Artwork {
   name: string
@@ -44,5 +44,5 @@ export async function loadArtwork(source: string, name: string): Promise<Artwork
 }
 
 export function loadSample() {
-  return loadArtwork(sample, 'Botanical sample.svg')
+  return loadArtwork(sample, 'squares.svg')
 }

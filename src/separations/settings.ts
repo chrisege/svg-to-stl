@@ -48,3 +48,10 @@ export function validSeparations(raw: unknown): raw is Separations {
     Object.entries(s.assignments).every(([color,id]) => hex.test(color) && (id === '' || ids.has(id))) &&
     s.traps.every(t => t && ids.has(t.from) && ids.has(t.into) && t.from !== t.into && Number.isFinite(t.mm) && t.mm >= 0 && t.mm <= 3)
 }
+
+/** Redirect the entire source pass, retaining its ink definition for later reassignment. */
+export function combineInks(settings: Separations, keep: string, source: string): Separations {
+  const assignments = Object.fromEntries(Object.entries(settings.assignments).map(([paint, id]) =>
+    [paint, id === source ? keep : id]))
+  return { ...settings, assignments }
+}

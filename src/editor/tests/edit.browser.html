@@ -1,0 +1,63 @@
+<!-- Exercise the live editor with its default artwork and browser input events. -->
+<output>Running</output>
+<iframe src="/" width="1200" height="800"></iframe>
+<script type="module">
+import {rasterizeLabel} from '../../geometry/raster'
+import {defaultPlate} from '../../document/plate'
+const output=document.querySelector('output')
+const frame=document.querySelector('iframe')
+const wait=()=>new Promise(resolve=>setTimeout(resolve,50))
+try {
+  if (!frame.contentDocument.querySelector("#root")) await new Promise(resolve=>frame.addEventListener("load",resolve,{once:true}))
+  const doc=frame.contentDocument
+  const find=selector=>doc.querySelector(selector)
+  const check=(ok,message)=>{if(!ok) throw Error(message)}
+  for(let i=0;i<100 && !find('.spot-controls');i++) await wait()
+  check(doc.body.textContent.includes('squares.svg'),'default squares')
+  const field=[...doc.querySelectorAll('.length-field')].find(el=>el.textContent.startsWith('Width')).querySelector('input')
+  field.focus()
+  field.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true,cancelable:true}))
+  await wait()
+  check(field.value==='4.1','increment '+field.value)
+  find('[aria-label=Undo]').click()
+  await wait()
+  check(field.value==='4','undo width')
+  find('[aria-label=Redo]').click()
+  await wait()
+  check(field.value==='4.1','redo width')
+  const merge=[...doc.querySelectorAll('select')].find(el=>el.options[0]?.text==='Choose ink')
+  check(merge.options.length===4,'four inks')
+  merge.selectedIndex=1
+  merge.dispatchEvent(new Event('change',{bubbles:true}))
+  await wait()
+  find('.spot-order button').click()
+  await wait()
+  check(merge.options.length===3,'merge')
+  find('[aria-label=Undo]').click()
+  await wait()
+  check(merge.options.length===4,'undo merge')
+  const hit=find('.artwork-hit')
+  hit.setPointerCapture=()=>{}
+  const drag=(type,x,y)=>hit.dispatchEvent(new PointerEvent(type,{bubbles:true,clientX:x,clientY:y,pointerId:1}))
+  drag('pointerdown',100,100)
+  drag('pointermove',125,130)
+  await wait()
+  drag('pointermove',103,130)
+  await wait()
+  check(find('path[data-snapped=true]') && doc.querySelectorAll('path[data-snapped=true]').length===1,'one axis snap')
+  drag('lostpointercapture',103,130)
+  await wait()
+  find('[aria-label=Undo]').click()
+  await wait()
+  const offsets=[...doc.querySelectorAll('.length-field')].filter(el=>el.textContent.includes('offset'))
+  check(offsets.length===2 && offsets.every(el=>el.querySelector('input').value==='0'),'undo drag')
+  const mask=rasterizeLabel(defaultPlate,'ABC\nABC',802,1102)
+  const rows=new Set()
+  for(let i=0;i<mask.rgba.length;i+=4) if(mask.rgba[i]<128){
+    check(i/4%802>550 && Math.floor(i/4/802)>900,'lower left from back')
+    rows.add(Math.floor(i/4/802))
+  }
+  check([...rows].filter(y=>!rows.has(y-1)).length===2,'two lines')
+  output.textContent='PASS'
+} catch(error) {output.textContent='FAIL '+error.message}
+</script>

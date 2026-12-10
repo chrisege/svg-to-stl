@@ -3,12 +3,13 @@
 <title>Squares separation regression</title>
 <output>Running</output>
 <script type="module">
-import source from '../../document/tests/fixtures/squares.svg?raw'
+import source from '../../document/squares.svg?raw'
 import Module from 'manifold-3d'
 import wasm from 'manifold-3d/manifold.wasm?url'
 import {loadArtwork} from '../../document/artwork'
 import {defaultPlate,fitArtwork} from '../../document/plate'
 import {buildPlateMesh} from '../../geometry/plate-mesh'
+import {createPlateScene} from '../../canvas/plate-scene'
 import {encodeStl} from '../../geometry/stl'
 import {inspectPaints} from '../paints'
 import {initialSeparations,activeInks} from '../settings'
@@ -27,6 +28,7 @@ try {
   const masks=await makeMasks(artwork,plate,placement,settings,new AbortController().signal)
   const api=await Module({locateFile:()=>wasm})
   api.setup()
+  const plates=[]
   const counts=[]
   for(const [id,mask] of masks) {
     const x=Math.round(2*(mask.width-2)/plate.width)+1
@@ -35,8 +37,28 @@ try {
     const mesh=buildPlateMesh(api,plate,mask)
     const stl=new DataView(encodeStl(mesh))
     if(!mesh.hasRelief || stl.getUint32(80,true)<16) throw Error('Missing relief for '+id)
+    plates.push({mesh,color:id})
     counts.push(stl.getUint32(80,true))
   }
+  const host=document.createElement('div')
+  host.style.cssText='width:400px;height:400px'
+  document.body.append(host)
+  const scene=createPlateScene(host)
+  await new Promise(resolve=>new ResizeObserver((_,observer)=>{observer.disconnect();resolve()}).observe(host))
+  scene.setPlates(plates)
+  scene.orbit(0.2,0.1)
+  const snapshot=document.createElement('canvas')
+  snapshot.width=snapshot.height=400
+  const context=snapshot.getContext('2d')
+  context.drawImage(host.querySelector('canvas'),0,0,400,400)
+  const pixels=context.getImageData(0,0,400,400).data
+  for(const [x,y] of [[0,0],[200,0],[0,200],[200,200]]) {
+    let opaque=0
+    for(let j=y;j<y+200;j++) for(let i=x;i<x+200;i++) if(pixels[(j*400+i)*4+3]>250) opaque++
+    if(opaque<500) throw Error('Missing plate in grid quadrant')
+  }
+  scene.setPlates(plates.slice(0,1))
+  scene.dispose()
   URL.revokeObjectURL(artwork.url)
   output.textContent='PASS four plates: '+counts.join(', ')+' triangles'
 } catch(e) { output.textContent='FAIL '+e.message }

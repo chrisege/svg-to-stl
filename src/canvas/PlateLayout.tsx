@@ -1,5 +1,5 @@
 /** @file Renders the top-down plate and translates pointer and keyboard input into SVG placement. */
-import { useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { FileUp, Move } from 'lucide-react'
 import type { Artwork } from '@/document/artwork'
 import { artworkBounds, borderDimensions, type Placement, type Plate } from '@/document/plate'
@@ -24,6 +24,7 @@ interface LayoutProps {
 export default function PlateLayout({ artwork, plate, placement, unit, moveArtwork, importArtwork, chooseFile, spot, raster, inkColor }: LayoutProps) {
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{ id: number; x: number; y: number; startX: number; startY: number } | null>(null)
+  const [dragging, setDragging] = useState(false)
   const clipId = useId()
   const filterId = useId()
   const bounds = artwork ? artworkBounds(plate, placement, artwork.aspect) : null
@@ -42,6 +43,7 @@ export default function PlateLayout({ artwork, plate, placement, unit, moveArtwo
     if (!start) return
     event.currentTarget.focus()
     event.currentTarget.setPointerCapture(event.pointerId)
+    setDragging(true)
     drag.current = { id: event.pointerId, x: start.x, y: start.y, startX: placement.x, startY: placement.y }
   }
 
@@ -50,7 +52,13 @@ export default function PlateLayout({ artwork, plate, placement, unit, moveArtwo
     if (!current || current.id !== event.pointerId) return
     const position = point(event)
     if (!position) return
-    moveArtwork(current.startX + position.x - current.x, current.startY + position.y - current.y)
+    const matrix = svg.current?.getScreenCTM()
+    if (!matrix) return
+    // Offsets are measured from the plate center. Keep the catch distance in screen pixels.
+    const x = current.startX + position.x - current.x
+    const y = current.startY + position.y - current.y
+    const threshold = event.altKey ? 0 : 6
+    moveArtwork(Math.abs(x * matrix.a) <= threshold ? 0 : x, Math.abs(y * matrix.d) <= threshold ? 0 : y)
   }
 
   function nudge(event: KeyboardEvent<SVGRectElement>) {
@@ -107,7 +115,8 @@ export default function PlateLayout({ artwork, plate, placement, unit, moveArtwo
               )}
               {raster && inkColor && <PlateMask raster={raster} color={inkColor} plate={plate} />}
               <g className="center-guides" data-invert={plate.invert} aria-hidden="true">
-                <path d={`M0 ${plate.height / 2}H${plate.width}M${plate.width / 2} 0V${plate.height}`} vectorEffect="non-scaling-stroke" />
+                <path data-snapped={dragging && placement.y === 0} d={`M0 ${plate.height / 2}H${plate.width}`} vectorEffect="non-scaling-stroke" />
+                <path data-snapped={dragging && placement.x === 0} d={`M${plate.width / 2} 0V${plate.height}`} vectorEffect="non-scaling-stroke" />
               </g>
               <rect
                 className="artwork-hit"
@@ -119,7 +128,7 @@ export default function PlateLayout({ artwork, plate, placement, unit, moveArtwo
                 onKeyDown={nudge}
                 onPointerDown={start}
                 onPointerMove={move}
-                onLostPointerCapture={() => { drag.current = null }}
+                onLostPointerCapture={() => { drag.current = null; setDragging(false) }}
               />
             </g>}
           </svg>

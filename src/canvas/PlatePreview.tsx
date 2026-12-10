@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import type { PlateMesh } from '@/geometry/plate-mesh'
 import { createPlateScene } from './plate-scene'
 
-export default function PlatePreview({ mesh, pending }: { mesh: PlateMesh | null; pending: boolean }) {
+export default function PlatePreview({ mesh, plates, pending }: { mesh: PlateMesh | null; plates?: { mesh: PlateMesh; color: string }[]; pending: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const viewport = useRef<ReturnType<typeof createPlateScene> | null>(null)
   const [unavailable, setUnavailable] = useState(false)
@@ -24,7 +24,7 @@ export default function PlatePreview({ mesh, pending }: { mesh: PlateMesh | null
     }
   }, [])
 
-  useEffect(() => viewport.current?.setMesh(mesh), [mesh])
+  useEffect(() => viewport.current?.setPlates(plates ?? (mesh ? [{ mesh }] : [])), [mesh, plates])
 
   return (
     <div className="preview-stage" aria-busy={pending}>
@@ -44,7 +44,7 @@ export default function PlatePreview({ mesh, pending }: { mesh: PlateMesh | null
           viewport.current?.orbit(...direction)
         }}
       />
-      {(unavailable || !mesh) && <div className="preview-empty"><Box size={22} />
+      {(unavailable || !(plates ? plates.length : mesh)) && <div className="preview-empty"><Box size={22} />
         {unavailable ? '3D preview requires WebGL' : pending ? 'Building plate…' : '3D plate preview'}
       </div>}
       <div className="preview-tools" aria-label="Preview controls">

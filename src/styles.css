@@ -302,3 +302,25 @@ button:not(:disabled), select, [role="switch"] { cursor: pointer; }
 .proof-stage canvas { max-width:100%; max-height:100%; object-fit:contain; box-shadow:0 2px 10px #0002; }
 .proof-options { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px 12px; padding:7px; background:var(--background); border-radius:6px; }
 .proof-options input[type=number] { width:54px; }
+
+.text-field textarea {
+  width: 100%;
+  padding: 6px 8px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--background);
+  font: bold 13px/1.35 Helvetica, Arial, sans-serif;
+}
+.header-actions [data-slot=button]:nth-child(-n+2) { padding-inline: 0; }
+@media (max-width: 940px) {
+  .header-actions [data-slot=button] > span { display: none; }
+  .header-actions [data-slot=button] { width: 30px; padding-inline: 0; }
+  .header-actions [data-slot=button]:last-child { padding-inline: 6px; }
+}
+@media (max-width: 410px) {
+  .brand-mark { display: none; }
+  .header-actions { gap: 1px; }
+}
+
+.center-guides path[data-snapped=true] { stroke: #008a75; stroke-width: 2px; stroke-dasharray: none; }
